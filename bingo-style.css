@@ -1,0 +1,374 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background-color: #111;
+  color: #f4f4f4;
+  font-family: Helvetica, Arial, sans-serif;
+}
+
+/* --- Editor Pages (Master & Daily) --- */
+.editor-page {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px 20px 60px;
+}
+
+.editor-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 2px solid #333;
+  padding-bottom: 16px;
+  margin-bottom: 24px;
+}
+
+.editor-header h1 {
+  font-size: 1.8rem;
+  color: #fff;
+}
+
+.nav-links {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.btn {
+  background-color: #2563eb;
+  color: #fff;
+  border: none;
+  padding: 10px 16px;
+  font-size: 0.95rem;
+  font-weight: bold;
+  border-radius: 5px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn:hover { background-color: #1d4ed8; }
+.btn-success { background-color: #16a34a; }
+.btn-success:hover { background-color: #15803d; }
+.btn-danger { background-color: #dc2626; }
+.btn-danger:hover { background-color: #b91c1c; }
+.btn-secondary { background-color: #374151; }
+.btn-secondary:hover { background-color: #4b5563; }
+
+.card {
+  background-color: #1e1e1e;
+  border: 1px solid #333;
+  border-radius: 8px;
+  padding: 20px;
+  margin-bottom: 24px;
+}
+
+.card h2 {
+  font-size: 1.3rem;
+  margin-bottom: 14px;
+  color: #fbbf24;
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 20px;
+}
+
+.form-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+input[type="text"],
+input[type="number"],
+select {
+  background-color: #2a2a2a;
+  color: #fff;
+  border: 1px solid #555;
+  padding: 8px 10px;
+  border-radius: 4px;
+  font-size: 0.95rem;
+}
+
+input[type="color"] {
+  width: 44px;
+  height: 36px;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+/* --- 5x5 Pattern Grid (Interactive & Mini) --- */
+.pattern-editor-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 48px);
+  grid-template-rows: 32px repeat(5, 48px);
+  gap: 4px;
+  user-select: none;
+}
+
+.pattern-editor-grid .p-head {
+  background-color: #ef4444;
+  color: #fff;
+  font-weight: bold;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+}
+
+.pattern-editor-grid .p-cell {
+  background-color: #fff;
+  color: #111;
+  border: 2px solid #444;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.pattern-editor-grid .p-cell.active {
+  background-color: #2563eb;
+  color: #fff;
+  border-color: #93c5fd;
+}
+
+.mini-pattern {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
+  background-color: #000;
+  padding: 3px;
+  border: 2px solid #555;
+  border-radius: 4px;
+}
+
+.mini-pattern .mp-cell {
+  background-color: #fff;
+  aspect-ratio: 1 / 1;
+}
+
+.mini-pattern .mp-cell.active {
+  background-color: #ef4444;
+}
+
+/* --- Live Flashboard Layout (Zero Scroll) --- */
+body.flashboard-body {
+  background-color: #000;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 1.2vh 1.2vw;
+  overflow: hidden;
+  gap: 1vh;
+}
+
+.fb-top-bar {
+  display: grid;
+  grid-template-columns: 1.3fr 1.6fr 1.4fr auto;
+  align-items: center;
+  gap: 1.2vw;
+  background-color: #18181b;
+  border: 2px solid #3f3f46;
+  border-radius: 8px;
+  padding: 0.8vh 1.2vw;
+  height: 17vh;
+  min-height: 100px;
+}
+
+.fb-box {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 100%;
+  padding: 0 0.8vw;
+  border-right: 1px solid #3f3f46;
+}
+
+.fb-box:last-child {
+  border-right: none;
+}
+
+.fb-label {
+  font-size: clamp(0.7rem, 1.5vmin, 1.1rem);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #a1a1aa;
+  margin-bottom: 0.3vh;
+}
+
+.fb-last-called {
+  font-size: clamp(1.8rem, 6.5vmin, 5rem);
+  font-weight: 900;
+  color: #4ade80;
+  line-height: 1;
+}
+
+.fb-sub-stat {
+  font-size: clamp(0.85rem, 2vmin, 1.4rem);
+  color: #e4e4e7;
+  margin-top: 0.4vh;
+  font-weight: bold;
+}
+
+.fb-round-title {
+  font-size: clamp(1.2rem, 3.2vmin, 2.5rem);
+  font-weight: 900;
+  color: #fff;
+  line-height: 1.1;
+}
+
+.paper-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6vw;
+  margin-top: 0.5vh;
+  padding: 0.4vh 0.9vw;
+  border-radius: 5px;
+  font-size: clamp(0.9rem, 2.3vmin, 1.7rem);
+  font-weight: 900;
+  border: 2px solid #fff;
+  width: fit-content;
+}
+
+.fb-pot-amount {
+  font-size: clamp(1.6rem, 5vmin, 4rem);
+  font-weight: 900;
+  color: #facc15;
+  line-height: 1.05;
+}
+
+.fb-jackpot-detail {
+  font-size: clamp(0.85rem, 2.1vmin, 1.5rem);
+  font-weight: bold;
+  color: #fff;
+  margin-top: 0.3vh;
+}
+
+.fb-jackpot-detail.active-jp {
+  color: #4ade80;
+}
+
+.fb-jackpot-detail.dropped-jp {
+  color: #fb923c;
+}
+
+.fb-pattern-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.fb-pattern-wrap .mini-pattern {
+  height: 11.5vh;
+  width: 11.5vh;
+}
+
+.fb-pattern-name {
+  font-size: clamp(0.75rem, 1.7vmin, 1.2rem);
+  font-weight: bold;
+  color: #fff;
+  margin-top: 0.3vh;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* --- 1-75 Number Board --- */
+#board-table {
+  width: 100%;
+  height: 73vh;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.letter {
+  font-size: clamp(1.8rem, min(9vh, 4.8vw), 7rem);
+  font-weight: 900;
+  line-height: 1;
+  padding: 0;
+  border: 2px solid #000;
+  text-align: center;
+  background-color: #ef4444;
+  color: #fff;
+  user-select: none;
+}
+
+.cell {
+  font-size: clamp(1.5rem, min(8.2vh, 4.3vw), 6.5rem);
+  font-weight: 900;
+  line-height: 1;
+  padding: 0;
+  border: 2px solid #000;
+  text-align: center;
+  background-color: #fff;
+  color: #000;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.12s ease;
+}
+
+.cell:hover {
+  filter: brightness(0.9);
+}
+
+.cell.called {
+  background-color: #facc15;
+  color: #000;
+}
+
+.cell.lastcalled {
+  background-color: #4ade80;
+  color: #000;
+}
+
+/* --- Bottom Operator Control Strip --- */
+.fb-controls {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.8vw;
+  height: 6vh;
+  min-height: 40px;
+  width: 100%;
+}
+
+.fb-controls-group {
+  display: flex;
+  align-items: center;
+  gap: 0.6vw;
+}
+
+.fb-controls button {
+  padding: 0.6vh 1vw;
+  font-size: clamp(0.8rem, 1.7vmin, 1.15rem);
+}
+
+.fb-controls input {
+  width: 72px;
+  padding: 0.4vh 0.4vw;
+  font-size: clamp(0.8rem, 1.5vmin, 1.05rem);
+}
+
+.fb-controls label {
+  font-size: clamp(0.75rem, 1.5vmin, 1rem);
+  color: #d4d4d8;
+}

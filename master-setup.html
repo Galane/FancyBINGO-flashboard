@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    </div>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bingo Master Setup</title>
+  <link rel="stylesheet" href="bingo-style.css">
+  <style>
+    .pattern-list-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background-color: #262626;
+      border: 1px solid #3f3f46;
+      padding: 10px 12px;
+      border-radius: 6px;
+      margin-bottom: 10px;
+    }
+    .pattern-list-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .pattern-list-left .mini-pattern {
+      width: 48px;
+      height: 48px;
+      flex-shrink: 0;
+    }
+    .round-row {
+      display: grid;
+      grid-template-columns: 85px 1fr 56px 140px 140px;
+      align-items: center;
+      gap: 12px;
+      background-color: #262626;
+      border: 1px solid #3f3f46;
+      padding: 10px 14px;
+      border-radius: 6px;
+      margin-bottom: 8px;
+    }
+    .status-toast {
+      background-color: #16a34a;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 5px;
+      font-weight: bold;
+      display: none;
+      margin-bottom: 16px;
+    }
+  </style>
+</head>
+<body>
+   <div class="editor-page">
+    <div class="editor-header">
+    <div id="firefoxNotice" style="display:flex; justify-content:space-between; align-items:center; gap:12px; background-color:#7f1d1d; color:#fecaca; border:2px solid #ef4444; padding:12px 16px; border-radius:6px; margin-bottom:20px; font-weight:bold;">
+      <span>&#9888; Browser Notice: Do not use Firefox. Firefox blocks local file pages from sharing saved rounds and patterns. Use Microsoft Edge or Google Chrome.</span>
+      <button type="button" onclick="this.parentElement.style.display='none'" aria-label="Close notice" style="background:none; border:none; color:#fecaca; font-size:1.4rem; font-weight:bold; cursor:pointer; line-height:1; padding:0 4px;">&times;</button>
+    </div>
+      <h1>Bingo Master Setup</h1>
+      <div class="nav-links">
+        <a href="daily-lineup.html" class="btn btn-secondary">Go to Daily Lineup &rarr;</a>
+        <a href="flashboard.html?start=1" class="btn btn-secondary">Open Flashboard &rarr;</a>
+      </div>
+    </div>
+
+    <div id="statusToast" class="status-toast">Saved!</div>
+
+    <div class="card">
+      <h2>1. Play Pattern Library</h2>
+      <div class="grid-2">
+        <div>
+          <p style="color:#a1a1aa; margin-bottom:12px; font-size:0.9rem;">
+            Click squares on the card below to draw a winning pattern, enter a name, and save it.
+          </p>
+          <div class="form-row">
+            <input type="text" id="patternNameInput" placeholder="Pattern Name (e.g. Crazy Kite)" style="flex:1; min-width:200px;">
+          </div>
+          <div style="display:flex; gap:20px; align-items:flex-start; margin: 14px 0;">
+            <div id="patternGrid" class="pattern-editor-grid"></div>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              <button type="button" class="btn btn-secondary" onclick="clearEditorGrid()">Clear Grid</button>
+              <button type="button" class="btn btn-secondary" onclick="toggleFreeSpace()">Toggle FREE</button>
+              <button type="button" class="btn btn-success" onclick="savePattern()">Save Pattern</button>
+              <button type="button" class="btn btn-secondary" id="cancelEditBtn" style="display:none;" onclick="resetPatternForm()">Cancel Edit</button>
+            </div>
+          </div>
+        </div>
+        <div>
+          <h3 style="font-size:1.05rem; margin-bottom:10px; color:#e4e4e7;">Saved Patterns</h3>
+          <div id="patternList" style="max-height: 360px; overflow-y: auto; padding-right:4px;"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2. Session Rounds &amp; Bingo Paper Colors</h2>
+      <p style="color:#a1a1aa; margin-bottom:14px; font-size:0.9rem;">
+        Set the total number of rounds, assign each round's paper color, and mark any <strong>Special Payout</strong> rounds (e.g. Any Two Lines) or the <strong>Blackout Jackpot</strong> round.
+      </p>
+      <div class="form-row" style="margin-bottom:18px;">
+        <label for="roundCountInput"><strong>Total Rounds:</strong></label>
+        <input type="number" id="roundCountInput" min="1" max="30" style="width:80px;">
+        <button type="button" class="btn btn-secondary" onclick="applyRoundCount()">Update Round Count</button>
+      </div>
+      <div id="roundsContainer"></div>
+      <div style="margin-top:16px;">
+        <button type="button" class="btn btn-success" onclick="saveRoundsConfig()">Save Rounds &amp; Colors</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>3. Backup / Transfer Configuration</h2>
+      <p style="color:#a1a1aa; margin-bottom:14px; font-size:0.9rem;">
+        Export your patterns and round colors to a file to back them up or load them onto another hall computer.
+      </p>
+      <div class="form-row">
+        <button type="button" class="btn" onclick="exportConfig()">Export Master Setup (.json)</button>
+        <label class="btn btn-secondary" style="cursor:pointer;">
+          Import Master Setup (.json)
+          <input type="file" id="importFileInput" accept=".json" style="display:none;" onchange="importConfig(event)">
+        </label>
+        <button type="button" class="btn btn-danger" onclick="resetToDefaults()">Reset to Factory Defaults</button>
+      </div>
+    </div>
+  </div>
+  <script src="bingo-data.js"></script>
+  <script>
+    let masterConfig = getMasterConfig();
+    let editingPatternId = null;
+    let currentGridCells = Array(25).fill(0);
+    currentGridCells[12] = 1;
+
+    function showToast(msg) {
+      const toast = document.getElementById('statusToast');
+      toast.textContent = msg;
+      toast.style.display = 'block';
+      setTimeout(() => { toast.style.display = 'none'; }, 2500);
+    }
+
+    function renderEditorGrid() {
+      const grid = document.getElementById('patternGrid');
+      grid.innerHTML = '';
+      ['B', 'I', 'N', 'G', 'O'].forEach(letter => {
+        const h = document.createElement('div');
+        h.className = 'p-head';
+        h.textContent = letter;
+        grid.appendChild(h);
+      });
+
+      for (let i = 0; i < 25; i++) {
+        const cell = document.createElement('div');
+        cell.className = 'p-cell' + (currentGridCells[i] ? ' active' : '');
+        cell.textContent = (i === 12) ? 'FREE' : '';
+        cell.onclick = () => {
+          currentGridCells[i] = currentGridCells[i] ? 0 : 1;
+          renderEditorGrid();
+        };
+        grid.appendChild(cell);
+      }
+    }
+
+    function clearEditorGrid() {
+      currentGridCells = Array(25).fill(0);
+      renderEditorGrid();
+    }
+
+    function toggleFreeSpace() {
+      currentGridCells[12] = currentGridCells[12] ? 0 : 1;
+      renderEditorGrid();
+    }
+
+    function resetPatternForm() {
+      editingPatternId = null;
+      document.getElementById('patternNameInput').value = '';
+      document.getElementById('cancelEditBtn').style.display = 'none';
+      currentGridCells = Array(25).fill(0);
+      currentGridCells[12] = 1;
+      renderEditorGrid();
+    }
+
+    function savePattern() {
+      const name = document.getElementById('patternNameInput').value.trim();
+      if (!name) { alert('Please enter a name for this pattern.'); return; }
+      if (!currentGridCells.some(v => v === 1)) { alert('Please select at least one square.'); return; }
+
+      if (editingPatternId) {
+        const idx = masterConfig.patterns.findIndex(p => p.id === editingPatternId);
+        if (idx !== -1) {
+          masterConfig.patterns[idx].name = name;
+          masterConfig.patterns[idx].cells = [...currentGridCells];
+        }
+      } else {
+        masterConfig.patterns.push({
+          id: 'pat_' + Date.now(),
+          name: name,
+          locked: false,
+          cells: [...currentGridCells]
+        });
+      }
+      saveMasterConfig(masterConfig);
+      resetPatternForm();
+      renderPatternList();
+      showToast('Pattern saved to library!');
+    }
+
+    function editPattern(id) {
+      const pat = masterConfig.patterns.find(p => p.id === id);
+      if (!pat || pat.locked) return;
+      editingPatternId = pat.id;
+      document.getElementById('patternNameInput').value = pat.name;
+      currentGridCells = [...pat.cells];
+      document.getElementById('cancelEditBtn').style.display = 'inline-flex';
+      renderEditorGrid();
+    }
+
+    function deletePattern(id) {
+      const pat = masterConfig.patterns.find(p => p.id === id);
+      if (!pat || pat.locked) return;
+      if (!confirm(`Delete pattern "${pat.name}"?`)) return;
+      masterConfig.patterns = masterConfig.patterns.filter(p => p.id !== id);
+      saveMasterConfig(masterConfig);
+      if (editingPatternId === id) resetPatternForm();
+      renderPatternList();
+      showToast('Pattern deleted.');
+    }
+
+    function renderPatternList() {
+      const list = document.getElementById('patternList');
+      list.innerHTML = '';
+      masterConfig.patterns.forEach(pat => {
+        const item = document.createElement('div');
+        item.className = 'pattern-list-item';
+
+        const left = document.createElement('div');
+        left.className = 'pattern-list-left';
+
+        const mini = document.createElement('div');
+        renderMiniPattern(mini, pat.cells);
+
+        const title = document.createElement('div');
+        title.innerHTML = `<strong>${pat.name}</strong>` +
+          (pat.locked ? ' <span style="color:#fbbf24; font-size:0.8rem;">(Built-in)</span>' : '');
+
+        left.appendChild(mini);
+        left.appendChild(title);
+        item.appendChild(left);
+
+        const actions = document.createElement('div');
+        actions.style.cssText = 'display:flex; gap:6px;';
+
+        if (!pat.locked) {
+          const editBtn = document.createElement('button');
+          editBtn.className = 'btn btn-secondary';
+          editBtn.style.cssText = 'padding:6px 10px; font-size:0.85rem;';
+          editBtn.textContent = 'Edit';
+          editBtn.onclick = () => editPattern(pat.id);
+
+          const delBtn = document.createElement('button');
+          delBtn.className = 'btn btn-danger';
+          delBtn.style.cssText = 'padding:6px 10px; font-size:0.85rem;';
+          delBtn.textContent = 'Delete';
+          delBtn.onclick = () => deletePattern(pat.id);
+
+          actions.appendChild(editBtn);
+          actions.appendChild(delBtn);
+        }
+        item.appendChild(actions);
+        list.appendChild(item);
+      });
+    }
+    function renderRoundsEditor() {
+      document.getElementById('roundCountInput').value = masterConfig.rounds.length;
+      const container = document.getElementById('roundsContainer');
+      container.innerHTML = '';
+
+      masterConfig.rounds.forEach((round, index) => {
+        const row = document.createElement('div');
+        row.className = 'round-row';
+
+        const label = document.createElement('strong');
+        label.textContent = `Game ${round.roundNumber}`;
+
+        const nameInput = document.createElement('input');
+        nameInput.type = 'text';
+        nameInput.value = round.colorName;
+        nameInput.placeholder = 'Paper Color Name';
+        nameInput.oninput = (e) => {
+          masterConfig.rounds[index].colorName = e.target.value.trim() || `Round ${round.roundNumber}`;
+        };
+
+        const colorInput = document.createElement('input');
+        colorInput.type = 'color';
+        colorInput.value = round.colorHex;
+        colorInput.oninput = (e) => {
+          masterConfig.rounds[index].colorHex = e.target.value;
+        };
+
+        const spLabel = document.createElement('label');
+        spLabel.style.cssText = 'display:flex; align-items:center; gap:6px; cursor:pointer; font-size:0.9rem;';
+        const spCheck = document.createElement('input');
+        spCheck.type = 'checkbox';
+        spCheck.checked = !!round.isSpecial;
+        spCheck.onchange = (e) => {
+          masterConfig.rounds[index].isSpecial = e.target.checked;
+          if (e.target.checked) masterConfig.rounds[index].isJackpot = false;
+          renderRoundsEditor();
+        };
+        spLabel.appendChild(spCheck);
+        spLabel.appendChild(document.createTextNode('Special Payout'));
+
+        const jpLabel = document.createElement('label');
+        jpLabel.style.cssText = 'display:flex; align-items:center; gap:6px; cursor:pointer; font-size:0.9rem;';
+        const jpCheck = document.createElement('input');
+        jpCheck.type = 'checkbox';
+        jpCheck.checked = !!round.isJackpot;
+        jpCheck.onchange = (e) => {
+          masterConfig.rounds[index].isJackpot = e.target.checked;
+          if (e.target.checked) masterConfig.rounds[index].isSpecial = false;
+          renderRoundsEditor();
+        };
+        jpLabel.appendChild(jpCheck);
+        jpLabel.appendChild(document.createTextNode('Jackpot Round'));
+
+        row.appendChild(label);
+        row.appendChild(nameInput);
+        row.appendChild(colorInput);
+        row.appendChild(spLabel);
+        row.appendChild(jpLabel);
+        container.appendChild(row);
+      });
+    }
+
+    function applyRoundCount() {
+      const target = parseInt(document.getElementById('roundCountInput').value, 10);
+      if (isNaN(target) || target < 1 || target > 30) { alert('Enter a round count between 1 and 30.'); return; }
+      const current = masterConfig.rounds.length;
+      if (target > current) {
+        for (let i = current + 1; i <= target; i++) {
+          masterConfig.rounds.push({
+            roundNumber: i,
+            colorName: `Color ${i}`,
+            colorHex: '#3b82f6',
+            isSpecial: false,
+            isJackpot: false
+          });
+        }
+      } else if (target < current) {
+        masterConfig.rounds = masterConfig.rounds.slice(0, target);
+      }
+      renderRoundsEditor();
+    }
+
+    function saveRoundsConfig() {
+      saveMasterConfig(masterConfig);
+      saveDailyLineup(getDailyLineup());
+      showToast('Rounds and paper colors saved!');
+    }
+
+    function exportConfig() {
+      const blob = new Blob([JSON.stringify(masterConfig, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'bingo-master-setup.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importConfig(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if (!Array.isArray(imported.patterns) || !Array.isArray(imported.rounds)) throw new Error();
+          masterConfig = imported;
+          saveMasterConfig(masterConfig);
+          saveDailyLineup(getDailyLineup());
+          renderPatternList();
+          renderRoundsEditor();
+          showToast('Master setup imported!');
+        } catch (err) {
+          alert('Invalid bingo-master-setup.json file.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function resetToDefaults() {
+      if (!confirm('Reset all patterns and rounds back to factory defaults?')) return;
+      masterConfig = JSON.parse(JSON.stringify(DEFAULT_MASTER_CONFIG));
+      saveMasterConfig(masterConfig);
+      saveDailyLineup(getDailyLineup());
+      resetPatternForm();
+      renderPatternList();
+      renderRoundsEditor();
+      showToast('Reset to defaults.');
+    }
+
+    renderEditorGrid();
+    renderPatternList();
+    renderRoundsEditor();
+  </script>
+</body>
+</html>

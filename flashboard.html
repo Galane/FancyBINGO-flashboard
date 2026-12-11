@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Live Bingo Flashboard</title>
+  <link rel="stylesheet" href="bingo-style.css">
+</head>
+<body class="flashboard-body">
+
+  <!-- Top Status Bar -->
+  <div class="fb-top-bar">
+    <!-- 1. Last Called & Ball Count -->
+    <div class="fb-box">
+      <div class="fb-label">Last Ball Called</div>
+      <div id="lastCalledDisplay" class="fb-last-called">--</div>
+      <div id="ballCountDisplay" class="fb-sub-stat">0 / 75 Called</div>
+    </div>
+
+    <!-- 2. Current Round & Paper Color -->
+    <div class="fb-box">
+      <div class="fb-label">Current Game &amp; Paper</div>
+      <div id="roundTitleDisplay" class="fb-round-title">Game 1 of 8</div>
+      <div id="paperBadgeDisplay" class="paper-badge">Blue Paper</div>
+    </div>
+
+    <!-- 3. Prize / Special / Jackpot Box -->
+    <div class="fb-box">
+      <div id="prizeLabelDisplay" class="fb-label">Round Prize</div>
+      <div id="prizeMainDisplay" class="fb-pot-amount">$0</div>
+      <div id="prizeSubDisplay" class="fb-jackpot-detail"></div>
+    </div>
+
+    <!-- 4. Winning Pattern Visual -->
+    <div class="fb-pattern-wrap">
+      <div id="flashboardMiniPattern"></div>
+      <div id="patternNameDisplay" class="fb-pattern-name">Pattern</div>
+    </div>
+  </div>
+
+  <!-- Main 1-75 Number Grid -->
+  <table id="board-table">
+    <tbody id="boardBody"></tbody>
+  </table>
+
+  <!-- Bottom Operator Controls -->
+  <div class="fb-controls" style="display:flex; flex-wrap:nowrap; justify-content:space-between; align-items:center; width:100%;">
+    <div class="fb-controls-group" style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+      <button type="button" id="prevGameBtn" class="btn btn-secondary" onclick="changeRound(-1)">&larr; Prev Game</button>
+      <button type="button" id="nextGameBtn" class="btn btn-secondary" onclick="changeRound(1)">Next Game &rarr;</button>
+      <button type="button" class="btn btn-danger" onclick="confirmClearBoard()">Clear Board</button>
+    </div>
+
+    <!-- Post-Headcount Payout Inputs -->
+    <div id="payoutInputsGroup" class="fb-controls-group" style="display:flex; align-items:center; gap:6px;">
+      <label for="regularPotInput">Round Pot ($):</label>
+      <input type="number" id="regularPotInput" min="0" step="1" placeholder="0" style="width:70px;" oninput="updateLivePayouts()">
+
+      <label for="specialPotInput">Special Pot ($):</label>
+      <input type="number" id="specialPotInput" min="0" step="1" placeholder="0" style="width:70px;" oninput="updateLivePayouts()">
+
+      <label for="miniJackpotInput">Mini JP ($):</label>
+      <input type="number" id="miniJackpotInput" min="0" step="1" placeholder="0" style="width:70px;" oninput="updateLivePayouts()">
+    </div>
+
+    <div class="fb-controls-group" style="display:flex; align-items:center; gap:8px; flex-shrink:0; margin-left:auto;">
+      <button type="button" id="toggleInputsBtn" class="btn btn-secondary" onclick="togglePayoutInputs()">Hide Payout Inputs</button>
+      <a href="daily-lineup.html" class="btn btn-secondary" style="padding: 0.6vh 0.9vw; font-size: clamp(0.75rem, 1.5vmin, 1rem);">Lineup</a>
+    </div>
+  </div>
+
+  <script src="bingo-data.js"></script>
+  <script>
+    const masterConfig = getMasterConfig();
+    const dailyLineup = getDailyLineup();
+
+    let liveState = {
+      currentRoundIndex: 0,
+      calledHistory: [],
+      regularPot: 0,
+      specialPot: 0,
+      miniJackpot: 0,
+      inputsHidden: false
+    };
+
+    function loadLiveState() {
+      try {
+        const raw = localStorage.getItem(BINGO_STORAGE_KEYS.BOARD);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          liveState = { ...liveState, ...parsed };
+        }
+      } catch (e) {}
+
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('start') === '1') {
+        liveState.currentRoundIndex = 0;
+        liveState.calledHistory = [];
+        saveLiveState();
+        window.history.replaceState({}, '', 'flashboard.html');
+      }
+
+      if (liveState.currentRoundIndex < 0 || liveState.currentRoundIndex >= masterConfig.rounds.length) {
+        liveState.currentRoundIndex = 0;
+      }
+    }
+
+    function saveLiveState() {
+      localStorage.setItem(BINGO_STORAGE_KEYS.BOARD, JSON.stringify(liveState));
+    }
+
+    function formatCurrency(val) {
+      const num = Number(val) || 0;
+      return '$' + num.toLocaleString('en-US', { maximumFractionDigits: 0 });
+    }
+
+    function buildBoardTable() {
+      const tbody = document.getElementById('boardBody');
+      tbody.innerHTML = '';
+      const rows = [
+        { letter: 'B', start: 1 },
+        { letter: 'I', start: 16 },
+        { letter: 'N', start: 31 },
+        { letter: 'G', start: 46 },
+        { letter: 'O', start: 61 }
+      ];
+
+      rows.forEach(r => {
+        const tr = document.createElement('tr');
+        const th = document.createElement('td');
+        th.className = 'letter';
+        th.textContent = r.letter;
+        tr.appendChild(th);
+
+        for (let n = r.start; n < r.start + 15; n++) {
+          const td = document.createElement('td');
+          td.className = 'cell';
+          td.id = 'cell-' + n;
+          td.textContent = n;
+          td.onclick = () => toggleNumber(n);
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      });
+    }
+
+    function toggleNumber(num) {
+      const idx = liveState.calledHistory.indexOf(num);
+      if (idx !== -1) {
+        liveState.calledHistory.splice(idx, 1);
+      } else {
+        liveState.calledHistory.push(num);
+      }
+      saveLiveState();
+      renderBoardHighlights();
+      renderTopBar();
+    }
+
+    function renderBoardHighlights() {
+      document.querySelectorAll('.cell').forEach(cell => {
+        cell.classList.remove('called', 'lastcalled');
+      });
+
+      const total = liveState.calledHistory.length;
+      liveState.calledHistory.forEach((num, index) => {
+        const cell = document.getElementById('cell-' + num);
+        if (!cell) return;
+        if (index === total - 1) {
+          cell.classList.add('lastcalled');
+        } else {
+          cell.classList.add('called');
+        }
+      });
+    }
+
+    function renderTopBar() {
+      const totalCalled = liveState.calledHistory.length;
+      const lastNum = totalCalled > 0 ? liveState.calledHistory[totalCalled - 1] : null;
+
+      document.getElementById('lastCalledDisplay').textContent =
+        lastNum ? `${getBingoLetter(lastNum)} - ${lastNum}` : '--';
+      document.getElementById('ballCountDisplay').textContent =
+        `${totalCalled} / 75 Called`;
+
+      // 2. Round & Paper Color
+      const round = masterConfig.rounds[liveState.currentRoundIndex];
+      document.getElementById('prevGameBtn').style.visibility =
+        (liveState.currentRoundIndex === 0) ? 'hidden' : 'visible';
+      document.getElementById('nextGameBtn').style.visibility =
+        (liveState.currentRoundIndex >= masterConfig.rounds.length - 1) ? 'hidden' : 'visible';
+
+      document.getElementById('roundTitleDisplay').textContent =
+        `Game ${round.roundNumber} of ${masterConfig.rounds.length}`;
+
+
+      const badge = document.getElementById('paperBadgeDisplay');
+      badge.textContent = round.colorName;
+      badge.style.backgroundColor = round.colorHex;
+      badge.style.color = getContrastTextColor(round.colorHex);
+
+      const prizeLabel = document.getElementById('prizeLabelDisplay');
+      const prizeMain = document.getElementById('prizeMainDisplay');
+      const prizeSub = document.getElementById('prizeSubDisplay');
+
+      if (round.isJackpot) {
+        const jpVal = Number(dailyLineup.jackpotAmount) || 0;
+        const maxBalls = Number(dailyLineup.jackpotMaxBalls) || 50;
+        const miniVal = Number(liveState.miniJackpot) || 0;
+
+        if (totalCalled <= maxBalls) {
+          prizeLabel.textContent = `BLACKOUT JACKPOT (IN ${maxBalls} BALLS OR LESS)`;
+          prizeMain.textContent = formatCurrency(jpVal);
+          prizeSub.className = 'fb-jackpot-detail active-jp';
+          const ballsLeft = maxBalls - totalCalled;
+          prizeSub.textContent = `${ballsLeft} ball${ballsLeft === 1 ? '' : 's'} left • Mini JP: ${formatCurrency(miniVal)}`;
+        } else {
+          prizeLabel.textContent = `MINI JACKPOT ACTIVE (OVER ${maxBalls} BALLS)`;
+          prizeMain.textContent = formatCurrency(miniVal);
+          prizeSub.className = 'fb-jackpot-detail dropped-jp';
+          prizeSub.textContent = `Main Jackpot (${formatCurrency(jpVal)}) missed`;
+        }
+      } else if (round.isSpecial) {
+        prizeLabel.textContent = 'Special Round Pot';
+        prizeMain.textContent = formatCurrency(liveState.specialPot);
+        prizeSub.className = 'fb-jackpot-detail active-jp';
+        prizeSub.textContent = 'Special Payout Game';
+      } else {
+        prizeLabel.textContent = 'Round Pot';
+        prizeMain.textContent = formatCurrency(liveState.regularPot);
+        prizeSub.className = 'fb-jackpot-detail';
+        prizeSub.textContent = '';
+      }
+
+      const patId = round.isJackpot
+        ? 'pat_blackout'
+        : dailyLineup.assignments[round.roundNumber];
+      const pat = masterConfig.patterns.find(p => p.id === patId) || masterConfig.patterns[0];
+
+      renderMiniPattern(document.getElementById('flashboardMiniPattern'), pat.cells);
+      document.getElementById('patternNameDisplay').textContent = pat.name;
+    }
+
+    function changeRound(delta) {
+      const nextIdx = liveState.currentRoundIndex + delta;
+      if (nextIdx < 0 || nextIdx >= masterConfig.rounds.length) return;
+
+      if (liveState.calledHistory.length > 0) {
+        if (confirm('Clear called numbers for the next game?')) {
+          liveState.calledHistory = [];
+        }
+      }
+
+      liveState.currentRoundIndex = nextIdx;
+      saveLiveState();
+      renderBoardHighlights();
+      renderTopBar();
+    }
+
+    function confirmClearBoard() {
+      if (liveState.calledHistory.length === 0) return;
+      if (confirm('Clear all called numbers from the board?')) {
+        liveState.calledHistory = [];
+        saveLiveState();
+        renderBoardHighlights();
+        renderTopBar();
+      }
+    }
+
+    function updateLivePayouts() {
+      const reg = parseFloat(document.getElementById('regularPotInput').value);
+      const spec = parseFloat(document.getElementById('specialPotInput').value);
+      const mini = parseFloat(document.getElementById('miniJackpotInput').value);
+      liveState.regularPot = isNaN(reg) ? 0 : reg;
+      liveState.specialPot = isNaN(spec) ? 0 : spec;
+      liveState.miniJackpot = isNaN(mini) ? 0 : mini;
+      saveLiveState();
+      renderTopBar();
+    }
+
+    function togglePayoutInputs() {
+      liveState.inputsHidden = !liveState.inputsHidden;
+      saveLiveState();
+      applyInputVisibility();
+    }
+
+    function applyInputVisibility() {
+      const group = document.getElementById('payoutInputsGroup');
+      const btn = document.getElementById('toggleInputsBtn');
+      if (liveState.inputsHidden) {
+        group.style.display = 'none';
+        btn.textContent = 'Show Payout Inputs';
+      } else {
+        group.style.display = 'flex';
+        btn.textContent = 'Hide Payout Inputs';
+      }
+    }
+
+    loadLiveState();
+    buildBoardTable();
+    document.getElementById('regularPotInput').value = liveState.regularPot || '';
+    document.getElementById('specialPotInput').value = liveState.specialPot || '';
+    document.getElementById('miniJackpotInput').value = liveState.miniJackpot || '';
+    applyInputVisibility();
+    renderBoardHighlights();
+    renderTopBar();
+  </script>
+</body>
+</html>

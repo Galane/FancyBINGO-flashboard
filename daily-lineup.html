@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Daily Bingo Lineup</title>
+  <link rel="stylesheet" href="bingo-style.css">
+  <style>
+    .lineup-row {
+      display: grid;
+      grid-template-columns: 100px 180px 1fr 64px;
+      align-items: center;
+      gap: 14px;
+      background-color: #262626;
+      border: 1px solid #3f3f46;
+      padding: 12px 16px;
+      border-radius: 6px;
+      margin-bottom: 10px;
+    }
+    .paper-pill {
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: 4px;
+      font-weight: bold;
+      text-align: center;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      width: 100%;
+    }
+    .lineup-row .mini-pattern {
+      width: 52px;
+      height: 52px;
+      justify-self: end;
+    }
+    .locked-tag {
+      background-color: #7f1d1d;
+      color: #fecaca;
+      border: 1px solid #ef4444;
+      padding: 8px 12px;
+      border-radius: 4px;
+      font-weight: bold;
+      font-size: 0.95rem;
+    }
+    .special-badge {
+      display: inline-block;
+      background-color: #854d0e;
+      color: #fef08a;
+      border: 1px solid #eab308;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 0.78rem;
+      font-weight: bold;
+      margin-bottom: 6px;
+    }
+    .status-toast {
+      background-color: #16a34a;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 5px;
+      font-weight: bold;
+      display: none;
+      margin-bottom: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div class="editor-page">
+    <div class="editor-header">
+      <h1>Daily Game Lineup</h1>
+      <div class="nav-links">
+        <a href="master-setup.html" class="btn btn-secondary">&larr; Master Setup</a>
+        <a href="flashboard.html?start=1" class="btn btn-success">Launch Live Flashboard &rarr;</a>
+      </div>
+    </div>
+
+    <div id="statusToast" class="status-toast">Daily lineup and jackpot saved!</div>
+
+    <div class="card">
+      <h2>1. Jackpot Round Settings</h2>
+      <p style="color:#a1a1aa; margin-bottom:14px; font-size:0.9rem;">
+        Enter tonight's main jackpot amount and the maximum number of balls allowed to hit Blackout before dropping to the mini jackpot. (Regular pots, special round pots, and the mini jackpot are entered on the live flashboard after headcount.)
+      </p>
+      <div class="form-row" style="gap:24px;">
+        <div>
+          <label for="jackpotAmountInput" style="display:block; margin-bottom:6px; font-weight:bold;">
+            Main Jackpot ($):
+          </label>
+          <input type="number" id="jackpotAmountInput" min="0" step="1" placeholder="e.g. 1200" style="width:160px; font-size:1.1rem;">
+        </div>
+        <div>
+          <label for="jackpotBallsInput" style="display:block; margin-bottom:6px; font-weight:bold;">
+            Max Balls for Main Jackpot:
+          </label>
+          <input type="number" id="jackpotBallsInput" min="24" max="75" step="1" placeholder="e.g. 52" style="width:160px; font-size:1.1rem;">
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2. Tonight's Round Patterns</h2>
+      <p style="color:#a1a1aa; margin-bottom:14px; font-size:0.9rem;">
+        Round count, paper colors, and special payout flags are locked from Master Setup. Select the winning pattern for each round below.
+      </p>
+      <div id="lineupContainer"></div>
+      <div style="margin-top:18px; display:flex; gap:12px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-success" onclick="saveDaily()">Save Daily Lineup</button>
+        <button type="button" class="btn" onclick="saveAndLaunch()">Save &amp; Open Flashboard &rarr;</button>
+      </div>
+    </div>
+  </div>
+  <script src="bingo-data.js"></script>
+  <script>
+    const masterConfig = getMasterConfig();
+    let dailyLineup = getDailyLineup();
+
+    function showToast(msg) {
+      const toast = document.getElementById('statusToast');
+      toast.textContent = msg;
+      toast.style.display = 'block';
+      setTimeout(() => { toast.style.display = 'none'; }, 2500);
+    }
+
+    function renderDailyForm() {
+      document.getElementById('jackpotAmountInput').value = dailyLineup.jackpotAmount ?? '';
+      document.getElementById('jackpotBallsInput').value = dailyLineup.jackpotMaxBalls ?? '';
+
+      const container = document.getElementById('lineupContainer');
+      container.innerHTML = '';
+
+      masterConfig.rounds.forEach(round => {
+        const row = document.createElement('div');
+        row.className = 'lineup-row';
+
+        const roundTitle = document.createElement('strong');
+        roundTitle.style.fontSize = '1.05rem';
+        roundTitle.textContent = `Game ${round.roundNumber}`;
+
+        const colorBadge = document.createElement('div');
+        colorBadge.className = 'paper-pill';
+        colorBadge.style.backgroundColor = round.colorHex;
+        colorBadge.style.color = getContrastTextColor(round.colorHex);
+        colorBadge.textContent = round.colorName;
+
+        const miniPreview = document.createElement('div');
+        const selectorWrap = document.createElement('div');
+
+        if (round.isJackpot) {
+          const lockedBox = document.createElement('div');
+          lockedBox.className = 'locked-tag';
+          lockedBox.textContent = 'Blackout (Coverall) — Jackpot Round';
+          selectorWrap.appendChild(lockedBox);
+
+          const blackoutPat = masterConfig.patterns.find(p => p.id === 'pat_blackout');
+          renderMiniPattern(miniPreview, blackoutPat ? blackoutPat.cells : Array(25).fill(1));
+        } else {
+          if (round.isSpecial) {
+            const spTag = document.createElement('div');
+            spTag.className = 'special-badge';
+            spTag.textContent = 'SPECIAL PAYOUT ROUND';
+            selectorWrap.appendChild(spTag);
+          }
+
+          const select = document.createElement('select');
+          select.style.width = '100%';
+          select.style.fontSize = '1rem';
+
+          masterConfig.patterns.forEach(pat => {
+            const opt = document.createElement('option');
+            opt.value = pat.id;
+            opt.textContent = pat.name;
+            if (dailyLineup.assignments[round.roundNumber] === pat.id) {
+              opt.selected = true;
+            }
+            select.appendChild(opt);
+          });
+
+          const updatePreview = () => {
+            const selectedPat = masterConfig.patterns.find(p => p.id === select.value);
+            renderMiniPattern(miniPreview, selectedPat ? selectedPat.cells : Array(25).fill(0));
+          };
+
+          select.onchange = () => {
+            dailyLineup.assignments[round.roundNumber] = select.value;
+            updatePreview();
+          };
+
+          selectorWrap.appendChild(select);
+          updatePreview();
+        }
+
+        row.appendChild(roundTitle);
+        row.appendChild(colorBadge);
+        row.appendChild(selectorWrap);
+        row.appendChild(miniPreview);
+        container.appendChild(row);
+      });
+    }
+
+    function collectAndSave() {
+      const jpAmount = parseFloat(document.getElementById('jackpotAmountInput').value);
+      const jpBalls = parseInt(document.getElementById('jackpotBallsInput').value, 10);
+      dailyLineup.jackpotAmount = isNaN(jpAmount) ? 0 : jpAmount;
+      dailyLineup.jackpotMaxBalls = isNaN(jpBalls) ? 50 : jpBalls;
+      saveDailyLineup(dailyLineup);
+    }
+
+    function saveDaily() {
+      collectAndSave();
+      showToast('Daily lineup and jackpot saved!');
+    }
+
+    function saveAndLaunch() {
+      collectAndSave();
+      window.location.href = 'flashboard.html?start=1';
+    }
+
+    renderDailyForm();
+  </script>
+</body>
+</html>
